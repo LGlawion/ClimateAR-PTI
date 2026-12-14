@@ -3,9 +3,9 @@
 # Locations of data and results. null = current working directory. Relative paths are taken
 # relative to the current working directory; "~" and environment variables (e.g. $WORK) are expanded.
 paths:
-  input_dir: "/work/bb1343/ml/AWI_CM_downscaling/AWI_rot"  #null                  # directory with the AWI input *.zarr stores (e.g. <data root>/AWI_rot)
-  target_dir: "/work/bb1343/ml/AWI_CM_downscaling/ICON_rot_tp_t2m"                 # directory with the ICON target *.zarr stores (e.g. <data root>/ICON_rot)
-  results_dir: "/work/bb1343/ml/AWI_CM_downscaling/results"                # experiment (run) directories are created inside this directory
+  input_dir: null                  # directory with the AWI input *.zarr stores (e.g. <data root>/AWI_rot)
+  target_dir: null                 # directory with the ICON target *.zarr stores (e.g. <data root>/ICON_rot)
+  results_dir: null                # experiment (run) directories are created inside this directory
 
 data:
   train_period: null                                     # ["YYYY-MM-DD", "YYYY-MM-DD"]; ignored when train_years is set
@@ -28,10 +28,8 @@ processing:
   residual_precipitation: true     # predict (target - input) for precip_vars
 
 # Previous high-resolution target (y_{t-1}) is concatenated to the condition.
-# true : clean y_{t-1} during training and validation (conventional teacher forcing). At inference the
-#        model's own previous prediction is fed back without any added noise.
+# true : clean y_{t-1} during training and validation (conventional teacher forcing).
 # false: y_{t-1} is noised with a random timestep during training
-# Time steps without a predecessor (start of a period, after data gaps) are not used for training/validation.
 teacher_forcing: false
 
 n_gpus: 0                          # 0 / null = all available GPUs
