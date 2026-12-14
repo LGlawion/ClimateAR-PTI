@@ -1,0 +1,58 @@
+# Inference configuration. Run with:  uv run inference
+# (optionally: uv run inference --experiment <experiment folder>, overrides paths.experiment)
+
+# Locations of data, experiment and predictions. null = current working directory. Relative paths
+# are taken relative to the current working directory; "~" and environment variables (e.g. $WORK)
+# are expanded.
+paths:
+  experiment: null                # experiment (run) folder created by training, e.g. <results_dir>/<run name>;
+                                   # must contain config.yaml and the normalisation statistics
+  input_dir: null                  # directory with the AWI input *.zarr stores
+  target_dir: null                 # directory with the ICON target *.zarr stores
+  predictions_dir: null            # the output NetCDF file is written to this directory
+
+time_period:                       # inclusive, hourly resolution
+  start: "2021-07-01 00:00"
+  end:   "2021-12-31 23:00"
+
+checkpoint: best_model.pt          # null: best_model.pt, falling back to the last *.pt
+
+noise_scheduler: "ddim"            # ddpm | ddim | dpm |
+num_inference_steps: 30
+
+n_ensemble: 1
+fixed_seed: null                   # null: fresh random noise for every time step (recommended).
+                                   # int: seeds every time step with the same value, which makes the initial
+                                   # noise identical at all time steps (an extra, artificial temporal
+                                   # consistency). Ensemble members are drawn from that one seeded stream
+                                   # (independent-sampling mode: member e uses seed fixed_seed + e).
+batch_size: 16                     # only used when temporal_condition_noise.step = num_train_timesteps - 1
+
+# Noise level applied to the previous prediction y_{t-1} before it is used as condition.
+# step = num_train_timesteps - 1 (999): y_{t-1} is pure noise, all samples are independent and
+# predicted in parallel batches (no autoregression, temporal.reset has no effect).
+# Note: step = 0 is NOT noise-free (DDPM timestep 0 still has a small noise level). Experiments trained
+# with teacher_forcing: true always feed y_{t-1} back without any noise; this setting is ignored for them.
+# Autoregressive ensemble members are sampled together along the batch dimension.
+temporal_condition_noise:
+  step: 50                          # 0 .. num_train_timesteps - 1
+
+# Reset of the autoregressive state. A reset uses the clean ICON target at t-1 when the
+# experiment was trained with teacher_forcing, and pure noise otherwise.
+temporal:
+  reset:
+    enabled: false
+    interval: "7D"                 # e.g. "6H", "12H", "1D", "7D"
+    anchor: "calendar"             # calendar (aligned to 1970-01-01 00:00 UTC) | rolling (since first sample)
+    soft_reset: null               # int: noise step applied to the previous prediction instead of a hard reset
+
+# Spatial crop applied to the output, in rlat / rlon coordinate values (or null).
+domain:
+  rlat_slice: null
+  rlon_slice: null
+
+gpu_name: null                     # e.g. "cuda:1"; null = default device
+
+# Output: <paths.predictions_dir>/<netcdf_name>
+netcdf_name: null   # null: <experiment folder>.nc
+save_only_predictions: true        # false additionally stores the AWI input and ICON target

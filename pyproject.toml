@@ -1,0 +1,63 @@
+[project]
+name = "climatear-pti"
+version = "0.1.0"
+description = "Noise-conditioned diffusion models for generative regional climate downscaling with controllable temporal consistency."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.1.0",
+    "diffusers>=0.25.0",
+    "accelerate",
+    "numpy>=1.24.0",
+    "xarray>=2023.0.0",
+    "netcdf4>=1.6.0",
+    "matplotlib>=3.7.0",
+    "scipy>=1.10.0",
+    "tqdm>=4.65.0",
+    "pyyaml>=6.0",
+    "pandas>=2.0.0",
+    "dask>=2023.5.0",
+    "zarr<=3.0",
+    "ipykernel>=6.25.0",
+]
+
+authors = [
+{ name = "Luca Glawion", email = "luca.glawion@kit.edu" },
+]
+
+[tool.climatear-pti]
+institution = "Karlsruhe Institute of Technology (KIT), Institute of Meteorology and Climate Research – Atmospheric Environmental Research (IMK-IFU), Garmisch-Partenkirchen, Germany"
+
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.0.280",    
+]
+
+[project.scripts]
+main = "main:main"
+inference = "inference:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+
+[tool.black]
+line-length = 100
+target-version = ['py310']
+
+[tool.isort]
+profile = "black"
+line_length = 100
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.mypy]
+python_version = "3.10"  
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = false

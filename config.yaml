@@ -1,0 +1,72 @@
+# AWI -> ICON emulator downscaling: conditional DDPM with temporal noise conditioning.
+
+# Locations of data and results. null = current working directory. Relative paths are taken
+# relative to the current working directory; "~" and environment variables (e.g. $WORK) are expanded.
+paths:
+  input_dir: "/work/bb1343/ml/AWI_CM_downscaling/AWI_rot"  #null                  # directory with the AWI input *.zarr stores (e.g. <data root>/AWI_rot)
+  target_dir: "/work/bb1343/ml/AWI_CM_downscaling/ICON_rot_tp_t2m"                 # directory with the ICON target *.zarr stores (e.g. <data root>/ICON_rot)
+  results_dir: "/work/bb1343/ml/AWI_CM_downscaling/results"                # experiment (run) directories are created inside this directory
+
+data:
+  train_period: null                                     # ["YYYY-MM-DD", "YYYY-MM-DD"]; ignored when train_years is set
+  train_years: [2018, 2019, 2020, 2022, 2023, 2024]
+  val_period: ["2021-03-01", "2021-03-30"]
+
+processing:
+  input_variables: ["t2m", "tp", "u10", "v10", "q_850", "q_500", "q_250", "t_850", "t_500", "u_500", "v_500"]
+  target_variables: ["t2m", "tp"]
+
+  # Normalization statistics: zarr attributes of the files covering the training period (no data is loaded).
+  normalize: zscore                # minmax | minmax_sym | zscore
+  normalize_precip: minmax_sym     # method for precip_vars
+  precip_log: true                 # log(x + epsilon) - log(epsilon) before normalizing precip_vars
+  epsilon: 0.01
+  precip_vars: ["cp", "lsp", "tp"]
+  lat_crop: 176
+  lon_crop: 176
+  residual: true                   # predict (target - input) for non-precipitation variables
+  residual_precipitation: true     # predict (target - input) for precip_vars
+
+# Previous high-resolution target (y_{t-1}) is concatenated to the condition.
+# true : clean y_{t-1} during training and validation (conventional teacher forcing). At inference the
+#        model's own previous prediction is fed back without any added noise.
+# false: y_{t-1} is noised with a random timestep during training
+# Time steps without a predecessor (start of a period, after data gaps) are not used for training/validation.
+teacher_forcing: false
+
+n_gpus: 0                          # 0 / null = all available GPUs
+
+model:
+  params:
+    lr: !!float 1e-5
+    batch_size: 16
+    block_out_channels: [64, 128, 128, 256]
+    down_block_types: ["DownBlock2D", "DownBlock2D", "AttnDownBlock2D", "DownBlock2D"]
+    up_block_types: ["AttnUpBlock2D", "UpBlock2D", "UpBlock2D", "UpBlock2D"]
+    n_epochs: 100
+    use_early_stopping: false
+    eval_every: 1                  # validate every N epochs
+    max_grad_norm: 1.0             # gradient clipping; null disables
+
+lr_scheduler:                      # linear warmup -> constant plateau -> cosine annealing (periodic: the LR
+                                   # rises again if n_epochs > warmup + plateau + decay epochs)
+  eta_min: !!float 1e-6
+  warmup_epochs: 8
+  plateau_epochs: 35
+  decay_epochs: 25
+
+early_stopping_patience: 10
+early_stopping_min_delta: !!float 1e-5
+
+checkpoint_model: 1                # save a checkpoint every N epochs; best_model.pt is always saved
+checkpoint_dir: null        # null: store checkpoints inside the run directory; else <checkpoint_dir>/<run name>/checkpoints
+
+diffusion:
+  num_train_timesteps: 1000
+  beta_schedule: "squaredcos_cap_v2"
+  beta_start: !!float 1e-4         # ignored by the squaredcos_cap_v2 schedule (only used by "linear")
+  beta_end: !!float 0.02           # ignored by the squaredcos_cap_v2 schedule (only used by "linear")
+  prediction_type: "v_prediction"  # epsilon | sample | v_prediction
+  clip_sample: true
+  clip_sample_range: 2.0
+  ema_decay: !!float 0.95          # 0.0 disables EMA
